@@ -93,7 +93,7 @@ def upscale_video(payload_video_path: str, task_type: str):
             "-vf", f"tpad=stop_mode=clone:stop_duration={stop_duration}",
             "-c:v", "libx264",
             "-crf", "28",
-            "-preset", "fast",
+            "-preset", "ultrafast",
             str(output_file_with_extra_frames)
         ]
 
@@ -115,12 +115,13 @@ def upscale_video(payload_video_path: str, task_type: str):
         start_time = time.time()
         video2x_command = [
             "video2x",
+            "-d", "1",
             "-i", str(output_file_with_extra_frames),
             "-o", str(output_file_upscaled),
             "-p", "realesrgan",               
             "-s", scale_factor,               
             "-c", "libx265",                  
-            "-e", "preset=slow",              
+            "-e", "preset=medium",              
             "-e", "crf=20",                   
             "-e", "profile=main",             
             "-e", "pix_fmt=yuv420p",          

@@ -35,3 +35,5 @@ test.py
 ignore/
 test_outputs/
 unit_tests/
+.env
+*.env
