@@ -8,6 +8,7 @@ import bittensor as bt
 from vidaio_subnet_core.base.miner import BaseMiner
 from vidaio_subnet_core.protocol import VideoUpscalingProtocol, LengthCheckProtocol, ContentLength, VideoCompressionProtocol, TaskWarrantProtocol, TaskType
 from services.miner_utilities.miner_utils import video_upscaler, video_compressor
+from services.miner_utilities.request_audit import append_audit_log, url_host
 
 from vidaio_subnet_core.utilities.version import check_version
 
@@ -32,27 +33,74 @@ class Miner(BaseMiner):
         task_type: str = synapse.miner_payload.task_type      
         payload_url: str = synapse.miner_payload.reference_video_url
         validator_uid: int = self.metagraph.hotkeys.index(synapse.dendrite.hotkey)
+        request_id = str(synapse.round_id)
 
         logger.info(f"✅✅✅ Receiving {task_type} Request from validator: {synapse.dendrite.hotkey} with uid: {validator_uid}: round_id : {synapse.round_id}")
+        append_audit_log(
+            "miner_request_received",
+            component="miner",
+            request_id=request_id,
+            validator_uid=validator_uid,
+            validator_hotkey=synapse.dendrite.hotkey,
+            task_type=task_type,
+            payload_host=url_host(payload_url),
+        )
         
         check_version(synapse.version)
 
         try:
-            processed_video_url = await video_upscaler(payload_url, task_type)
+            processed_video_url = await video_upscaler(
+                payload_url,
+                task_type,
+                request_id=request_id,
+                validator_uid=validator_uid,
+                validator_hotkey=synapse.dendrite.hotkey,
+            )
             
             if processed_video_url is None:
+                append_audit_log(
+                    "miner_request_failed",
+                    component="miner",
+                    request_id=request_id,
+                    validator_uid=validator_uid,
+                    validator_hotkey=synapse.dendrite.hotkey,
+                    task_type=task_type,
+                    elapsed_seconds=round(time.time() - start_time, 2),
+                    reason="upscaler_returned_none",
+                )
                 logger.info(f"💔 Failed to upscaling video 💔")
                 return synapse
             
             synapse.miner_response.optimized_video_url = processed_video_url
 
             processed_time = time.time() - start_time
+            append_audit_log(
+                "miner_request_completed",
+                component="miner",
+                request_id=request_id,
+                validator_uid=validator_uid,
+                validator_hotkey=synapse.dendrite.hotkey,
+                task_type=task_type,
+                elapsed_seconds=round(processed_time, 2),
+                output_host=url_host(processed_video_url),
+            )
 
             logger.info(f"💜 Returning Response, Processed in {processed_time:.2f} seconds 💜")
             
             return synapse
             
         except Exception as e:
+            append_audit_log(
+                "miner_request_exception",
+                component="miner",
+                request_id=request_id,
+                validator_uid=validator_uid,
+                validator_hotkey=synapse.dendrite.hotkey,
+                task_type=task_type,
+                elapsed_seconds=round(time.time() - start_time, 2),
+                error_type=type(e).__name__,
+                error=str(e),
+            )
             logger.error(f"Failed to process upscaling request: {e}")
             traceback.print_exc()
             return synapse

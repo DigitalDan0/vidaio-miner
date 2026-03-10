@@ -9,6 +9,7 @@ from vidaio_subnet_core import CONFIG
 import os
 import time
 
+
 async def download_video(video_url: str) -> Path:
     """
     Downloads a video from the given URL with retries and redirect handling.
@@ -57,7 +58,13 @@ async def download_video(video_url: str) -> Path:
         raise HTTPException(status_code=500, detail=f"Error downloading video: {str(e)}")
 
 
-async def video_upscaler(payload_url: str, task_type: str) -> str | None:
+async def video_upscaler(
+    payload_url: str,
+    task_type: str,
+    request_id: str | None = None,
+    validator_uid: int | None = None,
+    validator_hotkey: str | None = None,
+) -> str | None:
     """
     Sends a video file path to the upscaling service and retrieves the processed video path.
     
@@ -72,6 +79,9 @@ async def video_upscaler(payload_url: str, task_type: str) -> str | None:
     data = {
         "payload_url": payload_url,
         "task_type": task_type,
+        "request_id": request_id,
+        "validator_uid": validator_uid,
+        "validator_hotkey": validator_hotkey,
     }
     
     async with aiohttp.ClientSession() as session:
